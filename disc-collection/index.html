@@ -23,6 +23,10 @@
         /* --- Base & Responsive Styles --- */
         :root {
             --primary: #2563eb;
+            --download: #059669;
+            --download-hover: #047857;
+            --download-bg: #ecfdf5;
+            --download-border: #6ee7b7;
             --bg: #f8fafc;
             --surface: #ffffff;
             --text: #0f172a;
@@ -120,6 +124,11 @@
             align-items: center;
         }
 
+        .disc-card.direct-download {
+            background-color: var(--download-bg);
+            border-color: var(--download-border);
+        }
+
         /* Make number and name behave as links */
         a.disc-number, a.disc-name {
             text-decoration: none;
@@ -132,6 +141,24 @@
             font-size: 1.1rem;
             color: var(--primary);
             margin-bottom: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .disc-card.direct-download a.disc-number {
+            color: var(--download);
+        }
+
+        .disc-card.direct-download a.disc-number:hover,
+        .disc-card.direct-download a.disc-name:hover {
+            color: var(--download-hover);
+        }
+
+        .download-icon {
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
         }
 
         a.disc-name {
@@ -276,9 +303,11 @@
                 gap: 4px;
             }
 
-            .disc-card {
+            .disc-card,
+            .disc-card.direct-download {
                 break-inside: avoid;
                 page-break-inside: avoid;
+                background-color: white;
                 border-color: #94a3b8;
             }
 
@@ -286,7 +315,8 @@
                 padding: 4px 8px;
             }
 
-            .disc-number {
+            .disc-number,
+            .disc-card.direct-download a.disc-number {
                 color: black !important;
             }
         }
@@ -358,19 +388,32 @@
         const modalLink = document.getElementById('modalLink');
         const closeModalBtn = document.querySelector('.close-modal');
 
+        const downloadIconSvg = `
+            <svg class="download-icon no-print" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+        `;
+
         function renderCatalog() {
             catalogContainer.innerHTML = '';
             stencilsData.forEach(disc => {
                 const displayNum = parseInt(disc.number, 10);
+                const isDirectDownload = Boolean(!disc.url && disc.file);
 
                 const card = document.createElement('div');
-                card.className = 'disc-card';
+                card.className = isDirectDownload ? 'disc-card direct-download' : 'disc-card';
 
-                // We inject the URL into the href attributes and a data-url on the image
+                const href = disc.url || disc.file || '#';
+                const linkAttrs = disc.url
+                    ? 'target="_blank" rel="noopener noreferrer"'
+                    : (disc.file ? 'download title="Direct 3MF Download"' : '');
+
                 card.innerHTML = `
-                    <a href="${disc.url || '#'}" target="_blank" class="disc-number">#${displayNum}</a>
-                    <a href="${disc.url || '#'}" target="_blank" class="disc-name">${disc.name}</a>
-                    <img class="disc-pic" src="${disc.image}" alt="${disc.name} (Disc #${displayNum})" data-url="${disc.url || ''}">
+                    <a href="${href}" ${linkAttrs} class="disc-number">#${displayNum}${isDirectDownload ? downloadIconSvg : ''}</a>
+                    <a href="${href}" ${linkAttrs} class="disc-name">${disc.name}</a>
+                    <img class="disc-pic" src="${disc.image}" alt="${disc.name} (Disc #${displayNum})" data-url="${disc.url || ''}" data-file="${disc.file || ''}">
                 `;
                 catalogContainer.appendChild(card);
             });
@@ -411,12 +454,23 @@
 
         // --- Modal Logic ---
 
-        function openModal(imageSrc, captionText, url) {
+        function openModal(imageSrc, captionText, url, file) {
             modalImg.src = imageSrc;
             modalCaption.textContent = captionText;
 
             if (url) {
                 modalLink.href = url;
+                modalLink.textContent = 'View Model \u2192';
+                modalLink.setAttribute('target', '_blank');
+                modalLink.setAttribute('rel', 'noopener noreferrer');
+                modalLink.removeAttribute('download');
+                modalLink.style.display = 'inline-block';
+            } else if (file) {
+                modalLink.href = file;
+                modalLink.textContent = 'Download 3MF \u2193';
+                modalLink.removeAttribute('target');
+                modalLink.removeAttribute('rel');
+                modalLink.setAttribute('download', '');
                 modalLink.style.display = 'inline-block';
             } else {
                 modalLink.style.display = 'none';
@@ -436,7 +490,8 @@
                 const src = e.target.src;
                 const caption = e.target.alt;
                 const url = e.target.getAttribute('data-url');
-                openModal(src, caption, url);
+                const file = e.target.getAttribute('data-file');
+                openModal(src, caption, url, file);
             }
         });
 
